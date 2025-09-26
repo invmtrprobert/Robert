@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario Motorepuestos Robert</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<!-- Favicon SVG escalable y moderno -->
+	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+	<!-- Favicon PNG de 96x96 -->
+	<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+
+	<!-- Favicon ICO clásico y compatible -->
+	<link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+
+	<!-- Apple Touch Icon para iOS -->
+	<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+	<!-- Web app title para dispositivos móviles -->
+	<meta name="apple-mobile-web-app-title" content="SysRobert" />
+
+	<!-- Manifest para PWA -->
+	<link rel="manifest" href="/site.webmanifest" />
+
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+	<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Roboto', sans-serif; background-color: #f0f2f5;}
+        .container { max-width: 1400px;}
+        header h1 {color: #1c2b36;}
+        header h2 {color: #3b5998;}
+        .tab-button {padding: 12px 24px; font-weight: 500; border-bottom: 3px solid transparent; transition: all 0.3s ease; color: #616770; font-size: 0.95rem;}
+        .tab-button.active {border-color: #1877f2; color: #1877f2;}
+        .tab-button:hover:not(.active) {color: #1c2b36; border-color: #dadde1;}
+        .tab-content {display: none;}
+        .tab-content.active {display: block;}
+        .modal {background-color: rgba(0, 0, 0, 0.6);}
+        table {font-size: 0.85rem;}
+        table th {background-color: #f8fafd; color: #616770;}
+        table td {color: #4b4f56;}
+        .btn-blue {background-color: #1877f2; color: white;}
+        .btn-blue:hover {background-color: #166fe5;}
+        .btn-green {background-color: #36a420; color: white;}
+        .btn-green:hover {background-color: #278d12;}
+        .btn-red {background-color: #fa383e; color: white;}
+        .btn-red:hover {background-color: #cc2a30;}
+        .btn-gray {background-color: #bcc0c4; color: white;}
+        .btn-gray:hover {background-color: #aeb4b8;}
+        .col-fecha {width: 10%; min-width: 90px;}
+        .col-acciones {width: 5%; min-width: 50px; text-align: center;}
+        .bg-blue-100 { background-color: #e9f5fd;}
+        .text-blue-800 { color: #21618c;}
+        .text-blue-600 { color: #2e86c1;}
+        .bg-purple-100 {background-color: #f4e9fd;}
+        .text-purple-800 {color: #512e5f;}
+        .text-purple-600 {color: #7d3c98;}
+        .bg-green-100 {background-color: #e9fded;}
+        .text-green-800 {color: #1e8449;}
+        .text-green-600 {color: #28b463;}
+        .stock-badge {display: inline-block; min-width: 3rem; padding: 0.25rem 0.5rem; border-radius: 9999px; text-align: center; font-weight: bold; color: white;}
+        .bg-green-stock {background-color: #28a745;}
+        .bg-orange-stock {background-color: #ffc107;}
+        .bg-red-stock {background-color: #dc3545;}
+        .profit-bar {background-color: #28a745; height: 1.5rem; border-radius: 0.25rem;}
+        .profit-bar-label {position: absolute; left: 0.5rem; color: #4b4f56; font-size: 0.8rem; font-weight: 500;}
+        .input-sm {padding: 2px 6px; font-size: 0.85em;}
+        .disabled { opacity: 0.7; pointer-events: none; }
+    </style>
+<!-- Manifest para PWA -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#007bff">
+
+<!-- Registrar el Service Worker -->
+<script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/service-worker.js")
+      .then(() => console.log("✅ Service Worker registrado"))
+      .catch(err => console.error("❌ Error al registrar Service Worker", err));
+  }
+</script>
+
+<script type="module">
+  // --- CONFIGURACIÓN Y FIREBASE ---
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+  import { 
+    getFirestore, 
+    collection, addDoc, doc, updateDoc, deleteDoc, onSnapshot, getDoc,
+    enableIndexedDbPersistence
+  } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDI99eewx6ENNW1bfiyYZcuupJjyxoQjKo",
+    authDomain: "motorepuestos-robert.firebaseapp.com",
+    projectId: "motorepuestos-robert",
+    storageBucket: "motorepuestos-robert.appspot.com",
+    messagingSenderId: "22201062311",
+    appId: "1:22201062311:web:cc09b61aeff04da6f51c82",
+    measurementId: "G-VQ4XV98DXS"
+  };
+
+  // Inicializar Firebase
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // --- Habilitar persistencia offline ---
+  try {
+    await enableIndexedDbPersistence(db);
+    console.log("✅ Persistencia offline activada");
+  } catch (err) {
+    if (err.code === "failed-precondition") {
+      console.warn("⚠️ Solo una pestaña puede usar la persistencia offline a la vez.");
+    } else if (err.code === "unimplemented") {
+      console.warn("⚠️ Este navegador no soporta persistencia offline.");
+    }
+  }
+
+  // --- Crear pantalla offline dinámicamente ---
+  const offlineScreen = document.createElement("div");
+  offlineScreen.id = "offline-screen";
+  offlineScreen.style.cssText = `
+    display:none;
+    position:fixed;
+    top:0;left:0;width:100%;height:100%;
+    background:#f8f9fa;
+    color:#333;
+    font-family:sans-serif;
+    text-align:center;
+    padding-top:100px;
+    z-index:9999;
+  `;
+  offlineScreen.innerHTML = `
+    <h2>⚡ Modo Offline</h2>
+    <p>Estás sin conexión.<br>
+    Tus cambios se guardarán y se enviarán cuando vuelva internet.</p>
+  `;
+  document.documentElement.appendChild(offlineScreen); // 👈 agrega al <html>
+
+  // --- Detectar conexión/desconexión ---
+  function updateOnlineStatus() {
+    const screen = document.getElementById("offline-screen");
+    if (navigator.onLine) {
+      screen.style.display = "none";
+      console.log("🌐 Conectado a internet");
+    } else {
+      screen.style.display = "block";
+      console.log("⚡ Modo offline activado");
+    }
+  }
+
+  window.addEventListener("online", updateOnlineStatus);
+  window.addEventListener("offline", updateOnlineStatus);
+
+  // Revisar al cargar la página
+  updateOnlineStatus();
+    // --- VARIABLES GLOBALES ---
+    let productos = [], compras = [], ventas = [];
+    const nombresMeses = [
+        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    const CONFIG_PASS = "admin123";
+    let configAutorizado = false, productoEditandoLotes = null;
+	
+	window.editarNombreProducto = function(productoId, nombreActual) {
+		const nuevoNombre = prompt("Ingrese el nuevo nombre para el producto:", nombreActual);
+		if (
+			nuevoNombre &&
+			nuevoNombre.trim() &&
+			nuevoNombre.trim() !== nombreActual
+		) {
+			// Validar duplicado (ignora el producto actual)
+			if (
+				productos.some(
+					p =>
+						p.id !== productoId &&
+						p.nombre.trim().toLowerCase() === nuevoNombre.trim().toLowerCase()
+				)
+			) {
+				showMessage('Ya existe un producto con ese nombre.', true);
+				return;
+			}
+			const ref = doc(db, "productos", productoId);
+			updateDoc(ref, { nombre: nuevoNombre.trim() })
+				.then(() => {
+					showMessage("Nombre de producto actualizado.");
+				})
+				.catch(() => {
+					showMessage("Error al actualizar el nombre.", true);
+				});
+		}
+	};
+	function formatearFechaHora(fechaStr) {
+		// Soporta fecha ISO o Date
+		const d = new Date(fechaStr);
+		if (isNaN(d)) return "-";
+		const dia = String(d.getDate()).padStart(2, '0');
+		const mes = String(d.getMonth() + 1).padStart(2, '0');
+		const anio = d.getFullYear();
+		const hora = String(d.getHours()).padStart(2, '0');
+		const min = String(d.getMinutes()).padStart(2, '0');
+		const seg = String(d.getSeconds()).padStart(2, '0');
+		return `${dia}/${mes}/${anio} ${hora}:${min}:${seg}`;
+	}
+	window.exportarInventarioExcel = function() {
+		// Filtra según búsqueda actual
+		let filtro = '';
+		const inputBusqueda = document.getElementById('busquedaProducto');
+		if (inputBusqueda) filtro = inputBusqueda.value.trim().toLowerCase();
+
+		let lista = productos;
+		if (filtro) {
+			lista = productos.filter(p => p.nombre.toLowerCase().includes(filtro));
+		}
+
+		// Determina el máximo número de lotes en todos los productos
+		const maxLotes = Math.max(
+			0,
+			...lista.map(p => (p.lotes ? p.lotes.length : 0))
+		);
+
+		// Prepara los datos para Excel, cada lote en su propia columna
+		const data = lista.map(p => {
+			const fila = {
+				"Producto": p.nombre,
+				"Stock Total": (p.lotes || []).reduce((ac, l) => ac + (l.cantidad_restante || 0), 0),
+				"Precio Venta (S/)": p.precio_venta ? p.precio_venta.toFixed(2) : '0.00'
+			};
+			// Agrega columnas Lote1 cantidad, Lote1 precio, Lote2 cantidad, ...
+			for (let i = 0; i < maxLotes; i++) {
+				const l = (p.lotes || [])[i];
+				fila[`Lote${i+1} cantidad`] = l ? l.cantidad_restante : '';
+				fila[`Lote${i+1} precio compra`] = l ? l.precio_compra : '';
+			}
+			return fila;
+		});
+
+		if (data.length === 0) {
+			showMessage("No hay productos para exportar.", true);
+			return;
+		}
+
+		// Crea el archivo Excel
+		const ws = XLSX.utils.json_to_sheet(data);
+		const wb = XLSX.utils.book_new();
+		XLSX.utils.book_append_sheet(wb, ws, "Inventario");
+		XLSX.writeFile(wb, "InventarioDonRobert.xlsx");
+	};
+    // --- SINCRONIZACIÓN ---
+    function listenData() {
+        onSnapshot(collection(db, "productos"), (snapshot) => {
+            productos = [];
+            snapshot.forEach(docu => productos.push({ ...docu.data(), id: docu.id }));
+            renderAll();
+        });
+        onSnapshot(collection(db, "compras"), (snapshot) => {
+            compras = [];
+            snapshot.forEach(docu => compras.push({ ...docu.data(), id: docu.id }));
+            renderAll();
+        });
+        onSnapshot(collection(db, "ventas"), (snapshot) => {
+            ventas = [];
+            snapshot.forEach(docu => ventas.push({ ...docu.data(), id: docu.id }));
+            renderAll();
+        });
+    }
+    listenData();
+
+    // --- UI TABS ---
+    window.showTab = function(tabId) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        document.getElementById(`tab-${tabId.replace('-tab', '')}`).classList.add('active');
+        if(tabId==="config-tab" && !configAutorizado) document.getElementById("config-panel").classList.add("hidden");
+    };
+
+    function showMessage(message, isError=false) {
+        const messageBox = document.getElementById('messageBox');
+        messageBox.textContent = message;
+        messageBox.style.backgroundColor = isError ? '#fa383e' : '#36a420';
+        messageBox.classList.remove('hidden');
+        setTimeout(() => messageBox.classList.add('hidden'), 3500);
+    }
+
+    window.accederConfig = function() {
+        const pass = document.getElementById("config-pass").value;
+        if(pass === CONFIG_PASS) {
+            configAutorizado = true;
+            document.getElementById("config-panel").classList.remove("hidden");
+            document.getElementById("config-login-section").classList.add("hidden");
+            showMessage("¡Acceso concedido!");
+        } else {
+            showMessage("Contraseña incorrecta",true);
+        }
+    };
+
+    function renderAll() {
+        renderProductos();
+        renderMovimientos('compras', 'comprasBody');
+        renderMovimientos('ventas', 'ventasBody');
+        renderReportes();
+        renderEdicionManual();
+    }
+
+	function renderProductos() {
+		const tbody = document.getElementById('productosBody');
+		tbody.innerHTML = '';
+
+		// Búsqueda
+		let filtro = '';
+		const inputBusqueda = document.getElementById('busquedaProducto');
+		if (inputBusqueda) filtro = inputBusqueda.value.trim().toLowerCase();
+
+		let lista = productos;
+		if (filtro) {
+			lista = productos.filter(p => p.nombre.toLowerCase().includes(filtro));
+		}
+
+		lista.forEach(p => {
+            const stock = (p.lotes || []).reduce((ac, lote) => ac + (lote.cantidad_restante || 0), 0);
+            let stockClass;
+            if (stock <= 1) stockClass = 'bg-red-stock';
+            else if (stock >= 2 && stock <= 5) stockClass = 'bg-orange-stock';
+            else stockClass = 'bg-green-stock';
+            const lotesHTML = (p.lotes || []).map((l,i) =>
+                `<div class="text-xs">Lote${i+1}: ${l.cantidad_restante}u a S/${l.precio_compra}</div>`
+            ).join('');
+            const fila = tbody.insertRow();
+            fila.classList.add('bg-white', 'border-b', 'hover:bg-gray-50');
+            fila.innerHTML = `
+                <td class="px-6 py-4">
+				<span id="nombreProductoTxt-${p.id}">${p.nombre}</span>
+				<button class="ml-2 text-blue-600 hover:text-blue-800" onclick="editarNombreProducto('${p.id}', '${p.nombre.replace(/'/g, "\\'")}')">
+				✏️
+				</button>
+				</td>
+                <td class="px-6 py-4"><span class="stock-badge ${stockClass}">${stock}</span></td>
+                <td class="px-6 py-4">S/ ${(p.precio_venta ? p.precio_venta.toFixed(2) : '0.00')}</td>
+                <td class="px-6 py-4">${lotesHTML || 'Sin lotes'}</td>
+                <td class="px-6 py-4 col-acciones">
+                    <button class="text-red-600 hover:text-red-800" onclick="eliminarProducto('${p.id}')">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mx-auto" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </td>
+            `;
+        });
+    }
+
+    function renderMovimientos(tipoMovimiento, tbodyId) {
+        const tbody = document.getElementById(tbodyId);
+        tbody.innerHTML = '';
+        if (tipoMovimiento === 'compras') {
+            compras.forEach((c, idx) => {
+                const producto = productos.find(p => p.id === c.productoId);
+                const fila = tbody.insertRow();
+                fila.classList.add('bg-white', 'border-b', 'hover:bg-gray-50');
+                fila.innerHTML = `
+                    <td class="px-4 py-4 whitespace-nowrap col-fecha">
+					${formatearFechaHora(c.fecha)}
+					</td>
+                    <td class="px-6 py-4">${producto ? producto.nombre : 'N/A'}</td>
+                    <td class="px-6 py-4">${c.cantidad}</td>
+                    <td class="px-6 py-4">S/ ${c.precio_compra.toFixed(2)}</td>
+                    <td class="px-6 py-4">S/ ${c.precio_venta.toFixed(2)}</td>
+                    <td class="px-4 py-4 col-acciones">
+                        <button class="text-red-600 hover:text-red-800" onclick="eliminarMovimiento('compras', ${idx})">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mx-auto" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </td>
+                `;
+            });
+        } else { // ventas
+            ventas.forEach((v, idx) => {
+                const producto = productos.find(p => p.id === v.productoId);
+                const detalle = (v.detalle_lotes || []).map(d =>
+                    `<span class="block">${d.cantidad}u a S/${d.precio_compra} → Ganancia S/${d.ganancia.toFixed(2)}</span>`
+                ).join('');
+                const fila = tbody.insertRow();
+                fila.classList.add('bg-white', 'border-b', 'hover:bg-gray-50');
+                fila.innerHTML = `
+                    <td class="px-4 py-4 whitespace-nowrap col-fecha">
+					${formatearFechaHora(v.fecha)}
+					</td>
+                    <td class="px-6 py-4">${producto ? producto.nombre : 'N/A'}</td>
+                    <td class="px-6 py-4">${v.cantidad}</td>
+                    <td class="px-6 py-4">S/ ${v.precio_venta.toFixed(2)}</td>
+                    <td class="px-6 py-4 font-bold">S/ ${v.ganancia_total ? v.ganancia_total.toFixed(2) : '0.00'}</td>
+                    <td class="px-6 py-4 text-xs">${detalle || '-'}</td>
+                    <td class="px-4 py-4 col-acciones">
+                        <button class="text-red-600 hover:text-red-800" onclick="eliminarMovimiento('ventas', ${idx})">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mx-auto" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </td>
+                `;
+            });
+        }
+    }
+
+    // --- FIFO: VENDER ---
+    async function venderFIFO(productoId, cantidad, precio_venta) {
+        const ref = doc(db, "productos", productoId);
+        const docSnap = await getDoc(ref);
+        if (!docSnap.exists()) return {ok: false, msg: "Producto no encontrado"};
+        let producto = docSnap.data();
+        let lotes = (producto.lotes||[]).map(l=>({...l}));
+        let cantidad_pendiente = cantidad;
+        let detalle_lotes = [];
+        let ganancia_total = 0;
+        lotes.sort((a,b) => new Date(a.fecha) - new Date(b.fecha));
+        for (let lote of lotes) {
+            if (cantidad_pendiente <= 0) break;
+            let usar = Math.min(lote.cantidad_restante, cantidad_pendiente);
+            if (usar > 0) {
+                detalle_lotes.push({
+                    cantidad: usar,
+                    precio_compra: lote.precio_compra,
+                    ganancia: usar * (precio_venta - lote.precio_compra)
+                });
+                ganancia_total += usar * (precio_venta - lote.precio_compra);
+                lote.cantidad_restante -= usar;
+                cantidad_pendiente -= usar;
+            }
+        }
+        if (cantidad_pendiente > 0) return {ok: false, msg: "No hay suficiente stock para esta venta."};
+        lotes = lotes.filter(l => l.cantidad_restante > 0);
+        await updateDoc(ref, {
+            lotes: lotes,
+            precio_venta: precio_venta
+        });
+        return { ok: true, detalle_lotes, ganancia_total };
+    }
+
+    // --- FIFO: BORRADO INTELIGENTE ---
+// Reemplaza SOLO la función eliminarMovimiento en tu <script type="module"> por esta versión:
+
+window.eliminarMovimiento = async function(tipo, index) {
+    if (tipo === 'compras') {
+        const compraEliminada = compras[index];
+        // RESTRICCIÓN: No borrar si hay ventas que usaron este lote
+        const ventasQueUsanEsteLote = ventas.some(v =>
+            v.productoId === compraEliminada.productoId &&
+            v.detalle_lotes &&
+            v.detalle_lotes.some(d =>
+                d.precio_compra === compraEliminada.precio_compra
+            )
+        );
+        if (ventasQueUsanEsteLote) {
+            showMessage("No puedes borrar esta compra, hay ventas que usaron este lote. Borra esas ventas primero.", true);
+            return;
+        }
+        // Continua borrado "seguro"
+        const ref = doc(db, "productos", compraEliminada.productoId);
+        const docSnap = await getDoc(ref);
+        if (docSnap.exists()) {
+            let producto = docSnap.data();
+            let lotes = producto.lotes || [];
+            let idxLote = lotes.findIndex(l =>
+                l.cantidad_restante === compraEliminada.cantidad &&
+                l.precio_compra === compraEliminada.precio_compra &&
+                l.fecha === compraEliminada.fecha
+            );
+            if (idxLote === -1) idxLote = lotes.findIndex(l => l.precio_compra === compraEliminada.precio_compra && l.fecha === compraEliminada.fecha);
+            if (idxLote !== -1) lotes.splice(idxLote, 1);
+            await updateDoc(ref, { lotes });
+        }
+        await deleteDoc(doc(db, "compras", compraEliminada.id));
+        showMessage('Compra eliminada correctamente. El stock ha sido ajustado.');
+    } else if (tipo === 'ventas') {
+        const ventaEliminada = ventas[index];
+        const ref = doc(db, "productos", ventaEliminada.productoId);
+        const docSnap = await getDoc(ref);
+        if (docSnap.exists()) {
+            let producto = docSnap.data();
+            let lotes = producto.lotes || [];
+            let detalle = ventaEliminada.detalle_lotes || [];
+
+            // --- FIX: Si el lote no existe, lo recrea con la cantidad restaurada ---
+            for (let d of detalle) {
+                let idxLote = lotes.findIndex(l => l.precio_compra === d.precio_compra);
+                if (idxLote !== -1) {
+                    lotes[idxLote].cantidad_restante += d.cantidad;
+                } else {
+                    // Lote ya no existe, lo recreamos con la cantidad
+                    lotes.push({
+                        cantidad_restante: d.cantidad,
+                        precio_compra: d.precio_compra,
+                        fecha: ventaEliminada.fecha // asigna la fecha de la venta (o puedes dejar vacío)
+                    });
+                }
+            }
+            await updateDoc(ref, { lotes });
+        }
+        await deleteDoc(doc(db, "ventas", ventaEliminada.id));
+        showMessage('Venta eliminada correctamente. El stock ha sido ajustado.');
+    }
+};
+
+    // --- CONFIGURACIÓN: BORRADO ---
+    window.clearAllData = async function() {
+        if (!confirm("¿Estás seguro de que deseas borrar TODOS los datos? Esto es irreversible.")) return;
+        for (const p of productos) await deleteDoc(doc(db, "productos", p.id));
+        for (const c of compras) await deleteDoc(doc(db, "compras", c.id));
+        for (const v of ventas) await deleteDoc(doc(db, "ventas", v.id));
+        showMessage('✅ Todos los datos han sido borrados.');
+    };
+
+    // --- EDICIÓN MANUAL DE LOTES ---
+    function renderEdicionManual() {
+        if (!configAutorizado) return;
+        const cont = document.getElementById("edicionManualProductos");
+        cont.innerHTML = productos.map((p,i) =>
+        `<div class="mb-3">
+        <span class="font-bold">${p.nombre}</span>
+        <button class="btn-blue ml-2 px-2 py-1 rounded text-xs" onclick="editarLotesProducto('${p.id}')">Editar lotes</button>
+        </div>`).join('');
+    }
+    window.editarLotesProducto = function(productoId) {
+        productoEditandoLotes = productos.find(p=>p.id===productoId);
+        document.getElementById("editLotesNombre").textContent = productoEditandoLotes.nombre;
+        const form = document.getElementById("editLotesForm");
+        form.innerHTML = (productoEditandoLotes.lotes||[]).map((l,i) =>
+            `<div class="flex gap-2 mb-2 items-center">
+            <label>Lote ${i+1}:</label>
+            <input name="cantidad${i}" type="number" value="${l.cantidad_restante}" class="input-sm border rounded w-16">
+            <input name="precio${i}" type="number" value="${l.precio_compra}" class="input-sm border rounded w-16">
+            <span class="text-gray-400 text-xs">${l.fecha ? new Date(l.fecha).toLocaleDateString() : ''}</span>
+            <button type="button" class="btn-red px-2 py-1 rounded text-xs" onclick="eliminarLoteManual(${i})">Eliminar</button>
+            </div>`
+        ).join('');
+        openModal('editLotesModal');
+    };
+    window.eliminarLoteManual = function(idx) {
+        if(confirm("¿Eliminar este lote?")) {
+            productoEditandoLotes.lotes.splice(idx,1);
+            editarLotesProducto(productoEditandoLotes.id);
+        }
+    };
+    window.guardarEdicionLotes = async function() {
+        const form = document.getElementById("editLotesForm");
+        let nuevosLotes = [];
+        for(let i=0; i<(productoEditandoLotes.lotes||[]).length; i++) {
+            let c = form[`cantidad${i}`].valueAsNumber;
+            let p = form[`precio${i}`].valueAsNumber;
+            if(c>0 && p>=0) {
+                nuevosLotes.push({
+                    cantidad_restante: c,
+                    precio_compra: p,
+                    fecha: productoEditandoLotes.lotes[i].fecha
+                });
+            }
+        }
+        await updateDoc(doc(db,"productos",productoEditandoLotes.id),{lotes:nuevosLotes});
+        closeModal('editLotesModal');
+        showMessage("Lotes actualizados.");
+    };
+
+    // --- UTILIDADES MODALES, SELECTS, ETC ---
+    window.openModal = function(modalId){ document.getElementById(modalId).classList.remove('hidden'); };
+    window.closeModal = function(modalId){ document.getElementById(modalId).classList.add('hidden'); };
+    window.openCompraModal = function() {
+        document.getElementById('compraForm').reset();
+        populateProductSelect('productoCompraSeleccionado');
+        openModal('compraModal');
+    };
+    window.openVentaModal = function() {
+        document.getElementById('ventaForm').reset();
+        populateProductSelect('productoVentaSeleccionado');
+        openModal('ventaModal');
+    };
+    function populateProductSelect(selectId) {
+        const selectProducto = document.getElementById(selectId);
+        selectProducto.innerHTML = '';
+        if (productos.length === 0) {
+            showMessage('Debe registrar productos primero.', true);
+            closeModal(selectId.includes('Compra') ? 'compraModal' : 'ventaModal');
+            return;
+        }
+        productos.forEach(p => {
+            const option = document.createElement('option');
+            option.value = p.id;
+            option.textContent = p.nombre;
+            selectProducto.appendChild(option);
+        });
+    }
+    window.eliminarProducto = async function(id) {
+        if (confirm('¿Estás seguro de que deseas eliminar este producto? También se eliminarán todas las compras y ventas asociadas.')) {
+            for (const c of compras.filter(c => c.productoId === id)) await deleteDoc(doc(db, "compras", c.id));
+            for (const v of ventas.filter(v => v.productoId === id)) await deleteDoc(doc(db, "ventas", v.id));
+            await deleteDoc(doc(db, "productos", id));
+            showMessage('Producto eliminado correctamente.');
+        }
+    };
+	window.filtrarProductos = function() {
+		renderProductos();
+	}
+
+    // --- FORMULARIOS REGISTRO ---
+	document.getElementById('productoForm').onsubmit = async function(e) {
+		e.preventDefault();
+		const nombre = document.getElementById('nombreProducto').value.trim();
+		if (nombre === '') { showMessage('El nombre del producto no puede estar vacío.', true); return; }
+		// Validar duplicado (insensible a mayúsculas/minúsculas y espacios)
+		if (productos.some(p => p.nombre.trim().toLowerCase() === nombre.toLowerCase())) {
+			showMessage('Ya existe un producto con ese nombre.', true);
+			return;
+		}
+		await addDoc(collection(db, "productos"), { nombre: nombre, lotes: [], precio_venta: 0 });
+		closeModal('productoModal');
+		document.getElementById('productoForm').reset();
+		showMessage('✅ Producto registrado con éxito.');
+	};
+    document.getElementById('compraForm').onsubmit = async function(e) {
+        e.preventDefault();
+        const selectProducto = document.getElementById('productoCompraSeleccionado');
+        const productoId = selectProducto.value;
+        const cantidad = parseInt(document.getElementById('cantidadCompra').value);
+        const precio_compra = parseFloat(document.getElementById('precioCompra').value);
+        const precio_venta = parseFloat(document.getElementById('precioVenta').value);
+        const fechaISO = new Date().toISOString();
+        const producto = productos.find(p => p.id === productoId);
+        if (!producto) { showMessage('Error: Producto no encontrado.', true); return; }
+        // Agrega lote
+        const ref = doc(db, "productos", productoId);
+        const docSnap = await getDoc(ref);
+        let lotes = (docSnap.data().lotes || []);
+        lotes.push({ cantidad_restante: cantidad, precio_compra: precio_compra, fecha: fechaISO });
+        await updateDoc(ref, { lotes, precio_venta });
+        // Registra la compra
+        await addDoc(collection(db, "compras"), {
+            productoId: productoId,
+            cantidad: cantidad,
+            precio_compra: precio_compra,
+            precio_venta: precio_venta,
+            fecha: fechaISO
+        });
+        closeModal('compraModal');
+        document.getElementById('compraForm').reset();
+        showMessage('🛒 Compra registrada con éxito.');
+    };
+    document.getElementById('ventaForm').onsubmit = async function(e) {
+        e.preventDefault();
+        const selectProducto = document.getElementById('productoVentaSeleccionado');
+        const productoId = selectProducto.value;
+        const cantidad = parseInt(document.getElementById('cantidadVenta').value);
+        const producto = productos.find(p => p.id === productoId);
+        if (!producto) { showMessage('Error: Producto no encontrado.', true); return; }
+        const precio_venta = producto.precio_venta;
+        if (!precio_venta || precio_venta <= 0) {
+            showMessage('Debes registrar una compra con precio de venta antes.', true);
+            return;
+        }
+        const fifoResult = await venderFIFO(productoId, cantidad, precio_venta);
+        if (!fifoResult.ok) { showMessage(fifoResult.msg, true); return; }
+        await addDoc(collection(db, "ventas"), {
+            productoId: productoId,
+            cantidad: cantidad,
+            precio_venta: precio_venta,
+            fecha: new Date().toISOString(),
+            detalle_lotes: fifoResult.detalle_lotes,
+            ganancia_total: fifoResult.ganancia_total
+        });
+        closeModal('ventaModal');
+        document.getElementById('ventaForm').reset();
+        showMessage('💸 Venta registrada con éxito.');
+    };
+
+    // --- REPORTES ---
+    function renderReportes() {
+        // Ganancias totales y totales por producto
+        let totalGanancia = 0;
+        let totalVentas = 0;
+        let productoGanancia = {};
+        let productoCantidad = {};
+
+        ventas.forEach(v => {
+            totalGanancia += v.ganancia_total || 0;
+            totalVentas += (v.cantidad || 0) * (v.precio_venta || 0);
+            if (!productoGanancia[v.productoId]) productoGanancia[v.productoId] = 0;
+            if (!productoCantidad[v.productoId]) productoCantidad[v.productoId] = 0;
+            productoGanancia[v.productoId] += v.ganancia_total || 0;
+            productoCantidad[v.productoId] += v.cantidad || 0;
+        });
+
+        document.getElementById("gananciaTotal").textContent = "S/ " + totalGanancia.toFixed(2);
+        document.getElementById("totalVentas").textContent = "S/ " + totalVentas.toFixed(2);
+
+        // Producto más vendido
+        let masVendidoId = null, maxCantidad = 0;
+        Object.entries(productoCantidad).forEach(([id, cant]) => {
+            if (cant > maxCantidad) {
+                masVendidoId = id;
+                maxCantidad = cant;
+            }
+        });
+        let masVendido = productos.find(p => p.id === masVendidoId);
+        document.getElementById("productoMasVendido").textContent = masVendido ? masVendido.nombre : "N/A";
+
+        // Productos más rentables
+        let listaRentables = Object.entries(productoGanancia)
+            .map(([id, gan]) => ({
+                nombre: (productos.find(p => p.id === id) || {}).nombre || "N/A",
+                ganancia: gan
+            }))
+            .sort((a, b) => b.ganancia - a.ganancia);
+        let rentablesHTML = listaRentables.map(p =>
+            `<tr><td class="px-6 py-3">${p.nombre}</td><td class="px-6 py-3">S/ ${p.ganancia.toFixed(2)}</td></tr>`
+        ).join('');
+        document.getElementById("productosMasRentablesBody").innerHTML = rentablesHTML;
+
+        // Productos con stock bajo
+        let lowStockList = productos.filter(p => (p.lotes || []).reduce((ac, l) => ac + (l.cantidad_restante || 0), 0) <= 2);
+        let lowStockHTML = lowStockList.length
+            ? lowStockList.map(p => `<li>${p.nombre} (<b>${(p.lotes || []).reduce((ac, l) => ac + (l.cantidad_restante || 0), 0)}</b> en stock)</li>`).join('')
+            : "<li>Ninguno</li>";
+        document.getElementById("lowStockListContent").innerHTML = lowStockHTML;
+
+        // Resumen mensual
+        let resumenMes = {};
+        compras.forEach(c => {
+            let dt = new Date(c.fecha); let key = `${dt.getFullYear()}-${dt.getMonth()}`;
+            if (!resumenMes[key]) resumenMes[key] = {compras:0, ventas:0, ganancia:0};
+            resumenMes[key].compras += (c.cantidad || 0) * (c.precio_compra || 0);
+        });
+        ventas.forEach(v => {
+            let dt = new Date(v.fecha); let key = `${dt.getFullYear()}-${dt.getMonth()}`;
+            if (!resumenMes[key]) resumenMes[key] = {compras:0, ventas:0, ganancia:0};
+            resumenMes[key].ventas += (v.cantidad || 0) * (v.precio_venta || 0);
+            resumenMes[key].ganancia += v.ganancia_total || 0;
+        });
+        let resumenHTML = Object.entries(resumenMes).sort().map(([key, val]) => {
+            let [anio, mes] = key.split("-");
+            return `<tr>
+                <td class="px-6 py-3">${nombresMeses[parseInt(mes)]} ${anio}</td>
+                <td class="px-6 py-3">S/ ${val.compras.toFixed(2)}</td>
+                <td class="px-6 py-3">S/ ${val.ventas.toFixed(2)}</td>
+                <td class="px-6 py-3">S/ ${val.ganancia.toFixed(2)}</td>
+            </tr>`;
+        }).join('');
+        document.getElementById("resumenMensualBody").innerHTML = resumenHTML;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { renderAll(); });
+    </script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+<!-- Aquí va el bloque HTML de pestañas y modales que ya te di antes -->
+<!-- Pega aquí el bloque que ya te entregué llamado componentes.html -->
+
+<div class="container mx-auto p-4 md:p-8">
+    <header class="text-center mb-10">
+        <h1 class="text-4xl md:text-5xl font-extrabold mb-2">🏍️ SISTEMA DE INVENTARIO</h1>
+        <h2 class="text-2xl md:text-3xl font-semibold">REPUESTOS PARA MOTOS "ROBERT"</h2>
+    </header>
+
+    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+        <div role="tablist" class="flex justify-center border-b border-gray-200">
+            <button role="tab" id="tab-inventario" onclick="showTab('inventario-tab')" class="tab-button active">Inventario</button>
+            <button role="tab" id="tab-compras" onclick="showTab('compras-tab')" class="tab-button">Compras</button>
+            <button role="tab" id="tab-ventas" onclick="showTab('ventas-tab')" class="tab-button">Ventas</button>
+            <button role="tab" id="tab-reportes" onclick="showTab('reportes-tab')" class="tab-button">Reportes</button>
+            <button role="tab" id="tab-config" onclick="showTab('config-tab')" class="tab-button">Configuración</button>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-lg shadow-md p-6">
+        <!-- Inventario -->
+        <div id="inventario-tab" class="tab-content active" role="tabpanel">
+			<div class="flex flex-col md:flex-row md:justify-between md:items-center mb-4 gap-2">
+				<div class="flex items-center gap-2">
+					<h2 class="text-xl font-semibold text-gray-700">Productos en Inventario</h2>
+					<input id="busquedaProducto" class="border border-gray-300 rounded px-2 py-1 text-sm ml-3" placeholder="Buscar producto..." oninput="filtrarProductos()">
+					<button class="btn-blue font-bold py-1 px-3 rounded ml-2" onclick="exportarInventarioExcel()">📤 Exportar a Excel</button>
+				</div>
+				<button class="btn-green font-bold py-2 px-4 rounded-full" onclick="openModal('productoModal')">➕ Registrar Producto</button>
+			</div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left text-gray-500">
+                    <thead class="text-xs text-gray-700 uppercase">
+                        <tr>
+                            <th class="px-6 py-3">Nombre</th>
+                            <th class="px-6 py-3">Stock</th>
+                            <th class="px-6 py-3">Precio Venta (S/)</th>
+                            <th class="px-6 py-3">Lotes</th>
+                            <th class="px-6 py-3 col-acciones">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productosBody"></tbody>
+                </table>
+            </div>
+        </div>
+        <!-- Compras -->
+        <div id="compras-tab" class="tab-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold text-gray-700">Registro de Compras</h2>
+                <button class="btn-blue font-bold py-2 px-4 rounded-full" onclick="openCompraModal()">➕ Nueva Compra</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left text-gray-500">
+                    <thead class="text-xs text-gray-700 uppercase">
+                        <tr>
+                            <th class="px-4 py-3 col-fecha">Fecha</th>
+                            <th class="px-6 py-3">Producto</th>
+                            <th class="px-6 py-3">Cantidad</th>
+                            <th class="px-6 py-3">Precio Compra (S/)</th>
+                            <th class="px-6 py-3">Precio Venta (S/)</th>
+                            <th class="px-4 py-3 col-acciones">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="comprasBody"></tbody>
+                </table>
+            </div>
+        </div>
+        <!-- Ventas -->
+        <div id="ventas-tab" class="tab-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold text-gray-700">Registro de Ventas</h2>
+                <button class="btn-blue font-bold py-2 px-4 rounded-full" onclick="openVentaModal()">➕ Nueva Venta</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left text-gray-500">
+                    <thead class="text-xs text-gray-700 uppercase">
+                        <tr>
+                            <th class="px-4 py-3 col-fecha">Fecha</th>
+                            <th class="px-6 py-3">Producto</th>
+                            <th class="px-6 py-3">Cantidad</th>
+                            <th class="px-6 py-3">Precio Venta (S/)</th>
+                            <th class="px-6 py-3">Ganancia Total (S/)</th>
+                            <th class="px-6 py-3">Detalle Ganancia</th>
+                            <th class="px-4 py-3 col-acciones">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ventasBody"></tbody>
+                </table>
+            </div>
+        </div>
+        <!-- Reportes -->
+        <div id="reportes-tab" class="tab-content">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Reportes de Ganancias</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center mb-8">
+                <div class="bg-blue-100 p-6 rounded-lg shadow-sm">
+                    <h3 class="font-semibold text-blue-800">Ganancia Bruta Total</h3>
+                    <p id="gananciaTotal" class="text-3xl font-bold text-blue-600 mt-2">S/ 0.00</p>
+                </div>
+                <div class="bg-purple-100 p-6 rounded-lg shadow-sm">
+                    <h3 class="font-semibold text-purple-800">Producto Más Vendido</h3>
+                    <p id="productoMasVendido" class="text-lg font-bold text-purple-600 mt-2">N/A</p>
+                </div>
+                <div class="bg-green-100 p-6 rounded-lg shadow-sm">
+                    <h3 class="font-semibold text-green-800">Total de Ventas</h3>
+                    <p id="totalVentas" class="text-3xl font-bold text-green-600 mt-2">S/ 0.00</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-700 mb-2">Productos Más Rentables</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-left text-gray-500">
+                            <thead class="text-xs text-gray-700 uppercase">
+                                <tr>
+                                    <th class="px-6 py-3">Producto</th>
+                                    <th class="px-6 py-3">Ganancia Bruta (S/)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="productosMasRentablesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-700 mb-2">Productos con Stock Bajo</h3>
+                    <div id="lowStockList" class="p-4 bg-red-50 rounded-lg">
+                        <ul id="lowStockListContent"></ul>
+                    </div>
+                </div>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-700 mb-2">Resumen por Mes</h3>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left text-gray-500">
+                    <thead class="text-xs text-gray-700 uppercase">
+                        <tr>
+                            <th class="px-6 py-3">Mes</th>
+                            <th class="px-6 py-3">Total Compras (S/)</th>
+                            <th class="px-6 py-3">Total Ventas (S/)</th>
+                            <th class="px-6 py-3">Ganancia Bruta Mensual (S/)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resumenMensualBody"></tbody>
+                </table>
+            </div>
+        </div>
+        <!-- Configuración avanzada -->
+        <div id="config-tab" class="tab-content">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Configuración avanzada</h2>
+            <div id="config-login-section">
+                <label class="block mb-2 font-medium">Contraseña para acceder:</label>
+                <input id="config-pass" type="password" class="border rounded px-3 py-2 mb-2" placeholder="Contraseña">
+                <button class="btn-blue px-4 py-2 rounded font-bold" onclick="accederConfig()">Entrar</button>
+            </div>
+            <div id="config-panel" class="hidden">
+                <div class="mb-4 text-sm text-gray-700">
+                    <b>¡Cuidado!</b><br>
+                    Todas las acciones aquí pueden afectar permanentemente los datos. Confirme antes de usar.
+                </div>
+                <div class="flex flex-wrap gap-4 mb-6">
+                    <button class="btn-red font-bold py-2 px-4 rounded-full" onclick="clearAllData()">🗑️ Borrar TODOS los datos</button>
+                </div>
+                <div>
+                    <h3 class="font-semibold mb-2">Edición manual de productos y lotes</h3>
+                    <div id="edicionManualProductos"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Modales (Producto, Compra, Venta, Editar Lotes) -->
+<div id="productoModal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">Registrar Producto</h3>
+        <form id="productoForm">
+            <div class="mb-4">
+                <label for="nombreProducto" class="block text-sm font-medium text-gray-700">Nombre del Producto:</label>
+                <input type="text" id="nombreProducto" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
+            </div>
+            <div class="flex justify-end space-x-2">
+                <button type="button" onclick="closeModal('productoModal')" class="btn-gray font-bold py-2 px-4 rounded-md">Cancelar</button>
+                <button type="submit" class="btn-green font-bold py-2 px-4 rounded-md">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+<div id="compraModal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">Registrar Compra</h3>
+        <form id="compraForm">
+            <div class="mb-4">
+                <label for="productoCompraSeleccionado" class="block text-sm font-medium text-gray-700">Seleccione el Producto:</label>
+                <select id="productoCompraSeleccionado" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></select>
+            </div>
+            <div class="mb-4">
+                <label for="cantidadCompra" class="block text-sm font-medium text-gray-700">Cantidad:</label>
+                <input type="number" id="cantidadCompra" min="1" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
+            </div>
+            <div class="mb-4">
+                <label for="precioCompra" class="block text-sm font-medium text-gray-700">Precio de Compra (S/):</label>
+                <input type="number" id="precioCompra" min="0.01" step="0.01" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
+            </div>
+            <div class="mb-4">
+                <label for="precioVenta" class="block text-sm font-medium text-gray-700">Precio de Venta (S/):</label>
+                <input type="number" id="precioVenta" min="0.01" step="0.01" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
+            </div>
+            <div class="flex justify-end space-x-2">
+                <button type="button" onclick="closeModal('compraModal')" class="btn-gray font-bold py-2 px-4 rounded-md">Cancelar</button>
+                <button type="submit" class="btn-blue font-bold py-2 px-4 rounded-md">Registrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+<div id="ventaModal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">Registrar Venta</h3>
+        <form id="ventaForm">
+            <div class="mb-4">
+                <label for="productoVentaSeleccionado" class="block text-sm font-medium text-gray-700">Seleccione el Producto:</label>
+                <select id="productoVentaSeleccionado" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm"></select>
+            </div>
+            <div class="mb-4">
+                <label for="cantidadVenta" class="block text-sm font-medium text-gray-700">Cantidad:</label>
+                <input type="number" id="cantidadVenta" min="1" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
+            </div>
+            <div class="flex justify-end space-x-2">
+                <button type="button" onclick="closeModal('ventaModal')" class="btn-gray font-bold py-2 px-4 rounded-md">Cancelar</button>
+                <button type="submit" class="btn-blue font-bold py-2 px-4 rounded-md">Registrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+<div id="editLotesModal" class="modal fixed inset-0 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-lg">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">Editar lotes de <span id="editLotesNombre"></span></h3>
+        <form id="editLotesForm"></form>
+        <div class="flex justify-end space-x-2 mt-4">
+            <button type="button" onclick="closeModal('editLotesModal')" class="btn-gray font-bold py-2 px-4 rounded-md">Cerrar</button>
+            <button type="button" onclick="guardarEdicionLotes()" class="btn-green font-bold py-2 px-4 rounded-md">Guardar Cambios</button>
+        </div>
+    </div>
+</div>
+<div id="messageBox" class="fixed bottom-4 right-4 text-white text-sm py-2 px-4 rounded-md shadow-lg hidden"></div>
+</body>
+</html>
+</html>
